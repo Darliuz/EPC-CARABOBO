@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Panel Administrador EPC - Carabobo</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../css/styles.css" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            display: ['Plus Jakarta Sans', 'Inter', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#fef2f2', 100: '#fee2e2', 200: '#fecaca',
+              500: '#ef4444', 600: '#dc2626', 700: '#b91c1c',
+              800: '#991b1b', 900: '#7f1d1d',
+            }
+          }
+        }
+      }
+    };
+  </script>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <header class="glass-header text-white shadow-lg sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div class="flex items-center gap-3.5">
+          <div class="bg-white rounded-2xl px-2.5 py-1.5 shadow-md border border-white/30 flex items-center justify-center shrink-0">
+            <img src="../PSJ_2.png" alt="Logo Institucional"
+              class="h-10 sm:h-12 w-auto object-contain select-none" />
+          </div>
+          <div>
+            <span class="text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-amber-400/20 text-amber-200 border border-amber-300/30">
+              Panel Administrativo • Estado Carabobo • 14 Municipios
+            </span>
+            <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight mt-0.5">
+              Consolidación Semanal EPC - Carabobo
+            </h1>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <a href="../index.html" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-white/15 hover:bg-white/25 text-white transition">
+            Ir al Formulario
+          </a>
+          <span id="admin-badge-status" class="px-3 py-2 rounded-xl text-xs font-bold bg-amber-400 text-slate-950">
+            Privado
+          </span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-md w-full px-4 pointer-events-none"></div>
+
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <section id="view-admin" class="fade-in space-y-6">
+
+      <!-- Gate de acceso del Creador Principal -->
+      <div id="admin-gate-card" class="max-w-lg mx-auto bg-white rounded-3xl p-6 sm:p-8 card-shadow border border-slate-200 space-y-5">
+        <div class="space-y-2 text-center">
+          <span id="gate-status-pill" class="inline-block text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900">
+            Solo Creador Principal
+          </span>
+          <h2 id="gate-main-title" class="text-xl sm:text-2xl font-extrabold text-slate-900">
+            Acceso del Creador Principal
+          </h2>
+          <p id="gate-main-subtitle" class="text-xs sm:text-sm text-slate-600">
+            Ingrese las credenciales privadas del creador principal para administrar y descargar el archivo Excel.
+          </p>
+        </div>
+
+        <div id="gate-device-lock-banner" class="hidden bg-rose-50 border border-rose-200 rounded-2xl p-4 text-xs text-rose-900 space-y-1">
+          <div class="font-bold">Dispositivo no autorizado</div>
+          <div>Dispositivo registrado: <strong id="gate-locked-device-label"></strong></div>
+        </div>
+
+        <form onsubmit="loginAsCreator(event)" class="space-y-4">
+          <div>
+            <label for="login-creator-email" class="block text-xs font-bold uppercase text-slate-700 mb-1.5">Correo del Creador</label>
+            <input type="email" id="login-creator-email" required placeholder="creador@ejemplo.com"
+              class="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+          </div>
+          <div>
+            <label for="login-creator-pin" class="block text-xs font-bold uppercase text-slate-700 mb-1.5">Clave Maestra / PIN</label>
+            <input type="password" id="login-creator-pin" required placeholder="••••••••"
+              class="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+          </div>
+          <div id="gate-claim-block" class="hidden bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-900">
+            Primera configuración: ingrese su correo y la clave maestra institucional para vincular este equipo.
+          </div>
+          <button type="submit"
+            class="w-full py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm shadow transition">
+            Ingresar al Panel
+          </button>
+        </form>
+      </div>
+
+      <!-- Dashboard del Administrador -->
+      <div id="admin-dashboard" class="hidden space-y-6">
+        <div class="bg-white rounded-3xl p-6 card-shadow border border-slate-200 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+          <div>
+            <div class="text-xs font-bold uppercase tracking-wider text-emerald-700">Sesión Activa</div>
+            <h2 class="text-xl font-extrabold text-slate-900 mt-0.5">Panel de Control EPC Carabobo</h2>
+            <p id="active-creator-summary" class="text-xs text-slate-600 mt-1"></p>
+            <p id="firebase-status-note" class="text-[11px] text-slate-500 mt-0.5"></p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2.5">
+            <button type="button" onclick="syncCloudReportsNow(true)"
+              class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-900 font-bold text-xs sm:text-sm transition">
+              Sincronizar Nube
+            </button>
+            <button type="button" onclick="exportToExcel()"
+              class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs sm:text-sm shadow transition">
+              Descargar Excel (.xlsx)
+            </button>
+            <button type="button" onclick="logoutCreatorSession()"
+              class="px-4 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-xs sm:text-sm transition">
+              Cerrar Sesión
+            </button>
+          </div>
+        </div>
+
+        <!-- Estadísticas -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="bg-white p-5 rounded-2xl border border-slate-200 card-shadow">
+            <div class="text-xs font-semibold text-slate-500">Circuitos Reportados</div>
+            <div id="stat-total-reports" class="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-1">0</div>
+          </div>
+          <div class="bg-white p-5 rounded-2xl border border-slate-200 card-shadow">
+            <div class="text-xs font-semibold text-slate-500">Participación Total</div>
+            <div id="stat-total-participants" class="text-2xl sm:text-3xl font-extrabold text-brand-700 mt-1">0</div>
+          </div>
+          <div class="bg-white p-5 rounded-2xl border border-slate-200 card-shadow">
+            <div class="text-xs font-semibold text-slate-500">Reuniones Realizadas (Sí)</div>
+            <div id="stat-reuniones-si" class="text-2xl sm:text-3xl font-extrabold text-emerald-700 mt-1">0</div>
+          </div>
+          <div class="bg-white p-5 rounded-2xl border border-slate-200 card-shadow">
+            <div class="text-xs font-semibold text-slate-500">Actividades Semanales</div>
+            <div id="stat-total-activities" class="text-2xl sm:text-3xl font-extrabold text-amber-700 mt-1">0</div>
+          </div>
+        </div>
+
+        <!-- Filtros y Pestañas -->
+        <div class="bg-white rounded-3xl p-6 card-shadow border border-slate-200 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" id="tab-admin-all" onclick="switchAdminArchiveView('all')"
+                class="px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-slate-900 text-white shadow-sm transition flex items-center gap-2">
+                <span>Todos</span>
+                <span id="badge-count-all" class="px-2 py-0.5 rounded-full text-[11px] bg-white/20">0</span>
+              </button>
+              <button type="button" id="tab-admin-current" onclick="switchAdminArchiveView('current')"
+                class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold text-slate-600 hover:text-slate-900 transition flex items-center gap-2">
+                <span>Actuales</span>
+                <span id="badge-count-current" class="px-2 py-0.5 rounded-full text-[11px] bg-slate-200 text-slate-800">0</span>
+              </button>
+              <button type="button" id="tab-admin-archive" onclick="switchAdminArchiveView('archive')"
+                class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold text-slate-600 hover:text-slate-900 transition flex items-center gap-2">
+                <span>Histórico</span>
+                <span id="badge-count-archive" class="px-2 py-0.5 rounded-full text-[11px] bg-slate-200 text-slate-800">0</span>
+              </button>
+            </div>
+            <div id="admin-active-week-indicator" class="hidden text-xs font-bold text-brand-700 bg-brand-50 px-3 py-1.5 rounded-xl"></div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
+            <div>
+              <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">Municipio</label>
+              <select id="admin-filter-mun" onchange="handleAdminFilterChange()"
+                class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm bg-white">
+                <option value="">Todos los municipios (14)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">Desde</label>
+              <input type="date" id="admin-filter-date-from" onchange="handleAdminDateRangeChange('from')"
+                class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm bg-white" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">Hasta</label>
+              <input type="date" id="admin-filter-date-to" onchange="handleAdminDateRangeChange('to')"
+                class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm bg-white" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">Buscar</label>
+              <div class="flex gap-2">
+                <input type="text" id="admin-search-input" oninput="handleAdminFilterChange()" placeholder="Código, circuito, cédula..."
+                  class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm bg-white" />
+                <button type="button" id="admin-clear-date-btn" onclick="clearAdminDateFilter()"
+                  class="hidden px-3 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-xs font-bold text-slate-800 shrink-0">
+                  Limpiar
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between pt-2">
+            <div>
+              <h3 id="admin-table-section-title" class="text-base font-bold text-slate-900">Todos los Registros (14 Municipios)</h3>
+              <p id="admin-cutoff-note" class="text-xs text-slate-500"></p>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto rounded-2xl border border-slate-200">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="bg-slate-900 text-white uppercase tracking-wider text-[11px]">
+                  <th class="py-3 px-4">Fecha / Semana</th>
+                  <th class="py-3 px-4">Municipio</th>
+                  <th class="py-3 px-4">Circuito Comunal</th>
+                  <th class="py-3 px-4">Reportante</th>
+                  <th class="py-3 px-4 text-center">Reunión</th>
+                  <th class="py-3 px-4 text-center">Asist.</th>
+                  <th class="py-3 px-4 text-center">Esequibo</th>
+                  <th class="py-3 px-4 text-center">Activ.</th>
+                  <th class="py-3 px-4 text-center">Enlace</th>
+                  <th class="py-3 px-4 text-center">Comisiones</th>
+                  <th class="py-3 px-4 text-right">Acciones</th>
+                </tr>
+              </thead>
+              <tbody id="admin-table-body" class="divide-y divide-slate-200 bg-white"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Modal Detalle -->
+  <div id="detail-modal" class="hidden fixed inset-0 z-50 bg-slate-900/65 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-3xl w-full max-h-[90vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden fade-in">
+      <div class="px-6 py-4 bg-slate-900 text-white flex items-center justify-between">
+        <div>
+          <div id="modal-code" class="text-xs font-mono text-amber-300 font-bold"></div>
+          <h3 id="modal-title" class="text-base sm:text-lg font-extrabold"></h3>
+        </div>
+        <button type="button" onclick="closeDetailModal()" class="p-1.5 rounded-xl hover:bg-white/15 font-bold">✕</button>
+      </div>
+      <div id="modal-body" class="p-6 overflow-y-auto space-y-4"></div>
+    </div>
+  </div>
+
+  <script src="../js/cloud-config.js"></script>
+  <script src="../js/data.js"></script>
+  <script type="module" src="../js/app.js"></script>
+</body>
+</html>
